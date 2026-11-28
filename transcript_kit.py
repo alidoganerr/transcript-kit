@@ -204,6 +204,7 @@ def stats(doc):
     for p in people.values():
         p["share"] = round(100 * p["words"] / total, 1)
         p["avg_words"] = round(p["words"] / p["turns"], 1)
+        p["seconds"] = round(p["seconds"], 2)
     longest = max(turns, key=lambda t: words(t["text"]))
     timed = [t for t in turns if t.get("start") is not None]
     duration = None
