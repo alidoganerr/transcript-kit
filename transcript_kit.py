@@ -5,7 +5,7 @@
     python3 transcript_kit.py stats call.vtt
     python3 transcript_kit.py report chat.txt -o report.html
 
-Reads WebVTT (Zoom, Teams), SRT, WhatsApp exports and plain "Name: text" files.
+Reads WebVTT (Zoom, Teams), SRT, YouTube .sbv, WhatsApp exports and plain "Name: text" files.
 """
 
 import argparse
@@ -17,10 +17,12 @@ import sys
 
 TIME = r"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})"
 CUE = re.compile(r"^\s*%s\s*-->\s*%s" % (TIME, TIME))
+SBV_CUE = re.compile(r"^\s*(\d+):(\d{2}):(\d{2})\.(\d{3}),(\d+):(\d{2}):(\d{2})\.(\d{3})\s*$")
 VOICE = re.compile(r"^<v\s+([^>]+)>(.*?)(?:</v>)?$")
 NAME_LINE = re.compile(r"^([^:\[\]<>]{1,60}?):\s+(.+)$")
 STAMPED = re.compile(r"^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([^:]{1,60}?):\s+(.+)$")
 TAG = re.compile(r"</?[a-z][^>]*>", re.I)
+ENTITY = re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z]+);", re.I)
 
 # WhatsApp: "12.11.2026 14:03 - Ayşe: ..." (Android) or "[12.11.2026 14:03:21] Ayşe: ..." (iPhone).
 # Dates come with dots, slashes or dashes and sometimes a comma, depending on phone language.
@@ -52,6 +54,8 @@ def guess_format(text, filename=""):
     head = text.lstrip("﻿").lstrip()
     if head.startswith("WEBVTT") or ext == ".vtt":
         return "vtt"
+    if ext == ".sbv" or SBV_CUE.match(head.split("\n", 1)[0]):
+        return "sbv"
     if ext == ".srt" or re.match(r"^\d+\s*\n\s*\d{1,2}:\d{2}:\d{2},\d{3}\s*-->", head):
         return "srt"
     first = [l for l in head.splitlines()[:5] if l.strip()]
@@ -60,18 +64,27 @@ def guess_format(text, filename=""):
     return "text"
 
 
+def _unescape(text):
+    # only full entities like &amp; so "this &not that" stays as typed
+    return ENTITY.sub(lambda m: html.unescape(m.group()), text)
+
+
 def _split_speaker(line):
+    for arrow in (">>", "&gt;&gt;"):  # caption style for a new speaker: ">> ALICE: hi"
+        if line.startswith(arrow):
+            line = line[len(arrow):].lstrip()
     m = VOICE.match(line)
     if m:
-        return m.group(1).strip(), TAG.sub("", m.group(2)).strip()
-    m = NAME_LINE.match(line)
-    if m:
-        return m.group(1).strip(), m.group(2).strip()
-    return None, TAG.sub("", line).strip()
+        who, text = m.group(1), m.group(2)
+    else:
+        m = NAME_LINE.match(line)
+        who, text = (m.group(1), m.group(2)) if m else (None, line)
+    text = _unescape(TAG.sub("", text)).strip()
+    return (_unescape(who).strip() if who else None), text
 
 
 def parse_cues(text):
-    """VTT and SRT. A cue without a speaker keeps the previous cue's speaker."""
+    """VTT, SRT and SBV. A cue without a speaker keeps the previous cue's speaker."""
     out = []
     speaker = None
     block = []
@@ -82,10 +95,10 @@ def parse_cues(text):
         if not block:
             continue
         lines, block = block, []
-        idx = next((i for i, l in enumerate(lines) if CUE.match(l)), None)
+        idx = next((i for i, l in enumerate(lines) if CUE.match(l) or SBV_CUE.match(l)), None)
         if idx is None:
             continue  # WEBVTT header, NOTE, STYLE, or a stray number
-        m = CUE.match(lines[idx])
+        m = CUE.match(lines[idx]) or SBV_CUE.match(lines[idx])
         start, end = _seconds(*m.groups()[:4]), _seconds(*m.groups()[4:])
         texts = []
         for raw in lines[idx + 1:]:
@@ -140,7 +153,7 @@ def parse_text(text):
     return out
 
 
-PARSERS = {"vtt": parse_cues, "srt": parse_cues, "whatsapp": parse_whatsapp, "text": parse_text}
+PARSERS = {"vtt": parse_cues, "srt": parse_cues, "sbv": parse_cues, "whatsapp": parse_whatsapp, "text": parse_text}
 
 
 def merge_turns(utterances):
@@ -170,7 +183,7 @@ def load(path, fmt=None, rename=None):
         raise TranscriptError("can't read %s: %s" % (path, exc.strerror or exc))
     fmt = fmt or guess_format(text, path)
     if fmt not in PARSERS:
-        raise TranscriptError("unknown format %r (vtt, srt, whatsapp, text)" % fmt)
+        raise TranscriptError("unknown format %r (%s)" % (fmt, ", ".join(sorted(PARSERS))))
     utterances = PARSERS[fmt](text)
     if not utterances:
         raise TranscriptError("no speaker lines found in %s (read as %s)" % (path, fmt))
@@ -352,7 +365,7 @@ def main(argv=None):
         else:
             _write(args.out, html_report(doc, stats(doc)))
     except TranscriptError as exc:
-        print("transcript_kit: %s" % exc, file=sys.stderr)
+        print("transcript-kit: %s" % exc, file=sys.stderr)
         return 1
     return 0
 

@@ -4,7 +4,7 @@
 
 Reads meeting and chat transcripts in the formats they usually come in, writes them out as one JSON shape, and counts who talked how much.
 
-Supported: WebVTT as Zoom and Teams export it, SRT, WhatsApp chat exports (iPhone and Android, Turkish or English phone settings) and plain `Name: text` files with or without `[mm:ss]` stamps.
+Supported: WebVTT as Zoom and Teams export it, SRT, YouTube `.sbv` captions, WhatsApp chat exports (iPhone and Android, Turkish or English phone settings) and plain `Name: text` files with or without `[mm:ss]` stamps.
 
 Example report: [a team call](https://alidoganerr.github.io/transcript-kit/) and [a WhatsApp group](https://alidoganerr.github.io/transcript-kit/hafta-sonu.html). Both transcripts are made up; they're in `examples/`.
 
@@ -35,7 +35,7 @@ Burak Şen                 24.8%      3     40     13.3       32    0
 Longest turn: Elif Kaya, 37 words at 0:25
 ```
 
-The format is detected from the extension and the first lines; `--format vtt|srt|whatsapp|text` overrides it. `--rename "Speaker 1=Ayşe"` fixes names the recorder got wrong, and can be repeated. `stats --json` prints the numbers instead of the table.
+The format is detected from the extension and the first lines; `--format vtt|srt|sbv|whatsapp|text` overrides it. `--rename "Speaker 1=Ayşe"` fixes names the recorder got wrong, and can be repeated. `stats --json` prints the numbers instead of the table.
 
 ## The JSON
 
@@ -59,6 +59,7 @@ A few things to know:
 
 - A question is a sentence ending in `?`. Chat messages often skip the mark, so the count for WhatsApp is on the low side.
 - In WhatsApp exports, system lines (encryption notice, someone joined) and "media omitted" lines are dropped. Other lines without a date are treated as the rest of the previous message.
+- In caption files a line starting with `>> NAME:` starts a new speaker, as YouTube writes them. A bare `>>` without a name doesn't, so that text goes to the previous speaker.
 - Any line that looks like `Name: text` is read as a new speaker, in every format. A sentence like "Note: we moved the date" becomes a speaker called Note.
 
 Tests: `python3 -m unittest`. MIT licensed.

@@ -45,6 +45,17 @@ WA_ANDROID_EN = """11/18/26, 9:03 PM - Messages and calls are end-to-end encrypt
 11/18/26, 9:05 PM - Kaan: Yes
 """
 
+SBV = """0:00:00.599,0:00:04.160
+>> SELIN: Herkese merhaba, bugün
+yeni sürümü konuşacağız.
+
+0:00:04.160,0:00:06.770
+>> ONUR: Ben başlayayım mı?
+
+0:00:06.770,0:00:09.000
+[gülüşmeler]
+"""
+
 PLAIN = """[00:01] Ana: First point.
 [00:15] Ben: Agreed.
 and one more thing
@@ -92,6 +103,28 @@ class ParseTests(unittest.TestCase):
         doc = self.load("a.srt", SRT)
         self.assertEqual(doc["format"], "srt")
         self.assertEqual(doc["turns"][1]["start"], 2.5)
+
+    def test_youtube_sbv(self):
+        doc = self.load("captions.sbv", SBV)
+        self.assertEqual(doc["format"], "sbv")
+        self.assertEqual([t["speaker"] for t in doc["turns"]], ["SELIN", "ONUR"])
+        self.assertEqual(doc["turns"][0]["text"], "Herkese merhaba, bugün yeni sürümü konuşacağız.")
+        self.assertEqual((doc["turns"][1]["start"], doc["turns"][1]["end"]), (4.16, 9.0))
+
+    def test_sbv_detected_without_extension(self):
+        self.assertEqual(self.load("captions.txt", SBV)["format"], "sbv")
+
+    def test_double_arrow_speakers(self):
+        text = "1\n00:00:00,500 --> 00:00:02,000\n>> ALICE: Hi.\n\n2\n00:00:02,000 --> 00:00:03,000\n>> JOHN: Hello.\n"
+        doc = self.load("a.srt", text)
+        self.assertEqual([t["speaker"] for t in doc["turns"]], ["ALICE", "JOHN"])
+
+    def test_vtt_entities(self):
+        text = "WEBVTT\n\n00:01.000 --> 00:02.000\n&gt;&gt; Ece: Ar &amp; Ge\n"
+        doc = self.load("yt.vtt", text)
+        self.assertEqual((doc["turns"][0]["speaker"], doc["turns"][0]["text"]), ("Ece", "Ar & Ge"))
+        doc = self.load("b.vtt", "WEBVTT\n\n00:01.000 --> 00:02.000\nEce: this &not that\n")
+        self.assertEqual(doc["turns"][0]["text"], "this &not that")
 
     def test_whatsapp_iphone(self):
         doc = self.load("chat.txt", WA_IOS)
