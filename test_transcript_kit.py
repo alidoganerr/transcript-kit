@@ -133,6 +133,14 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(doc["turns"][2]["text"], "Tamam\nikinci satır")
         self.assertEqual(doc["turns"][0]["time"], "21:03:10")
 
+    def test_chat_messages_keep_their_breaks(self):
+        chat = ("18.11.2026 19:04 - Ece: yarın geliyor musun\n"
+                "18.11.2026 19:05 - Ece: saat 10'da\n"
+                "18.11.2026 19:06 - Kaan: gelirim\n")
+        doc = self.load("chat.txt", chat)
+        self.assertEqual(doc["turns"][0]["text"], "yarın geliyor musun\nsaat 10'da")
+        self.assertEqual(tk.stats(doc)["speakers"]["Ece"]["questions"], 1)
+
     def test_whatsapp_android_skips_system_lines(self):
         doc = self.load("chat.txt", WA_ANDROID_EN)
         self.assertEqual([t["speaker"] for t in doc["turns"]], ["Ece", "Kaan"])
@@ -153,6 +161,23 @@ class ParseTests(unittest.TestCase):
 
 
 class StatsTests(unittest.TestCase):
+    def test_turkish_questions_without_mark(self):
+        q = tk.questions
+        self.assertEqual(q("Yarın geliyor musun"), 1)
+        self.assertEqual(q("Bu kitap güzel mi."), 1)
+        self.assertEqual(q("Eve gittiniz mi acaba"), 1)
+        self.assertEqual(q("Hazır mıyız\nToplantı başladı mı"), 2)
+        self.assertEqual(q("Sonuç doğru mudur"), 1)
+        self.assertEqual(q("Geliyor musun? Tamam."), 1)
+        self.assertEqual(q("Gelir misin 😊"), 1)
+        self.assertEqual(q("Gelmiş mi ya"), 1)
+        self.assertEqual(q("Siz de orada mıydınız"), 1)
+        # the particle has to end the sentence, and be a word of its own
+        self.assertEqual(q("Gelir misin bilmiyorum."), 0)
+        self.assertEqual(q("Kim gelecek, bilmiyorum."), 0)
+        self.assertEqual(q("Bugün mimarla konuştuk."), 0)
+        self.assertEqual(q("Bu ne güzel bir gün."), 0)
+
     def test_numbers(self):
         doc = {"source": "s", "format": "vtt", "turns": [
             {"speaker": "A", "start": 0.0, "end": 4.0, "text": "one two three four?"},

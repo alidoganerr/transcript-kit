@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "transcript-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Converts Zoom, Teams, SRT, YouTube and WhatsApp transcripts to JSON and counts who talked how much."
 readme = "README.md"
 license = {text = "MIT"}

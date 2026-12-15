@@ -162,7 +162,8 @@ def merge_turns(utterances):
     for u in utterances:
         if turns and turns[-1]["speaker"] == u["speaker"]:
             t = turns[-1]
-            t["text"] += " " + u["text"]
+            # chat messages keep their line break, so each one can still be read on its own
+            t["text"] += ("\n" if "time" in u else " ") + u["text"]
             if u.get("end") is not None:
                 t["end"] = u["end"]
             continue
@@ -192,13 +193,22 @@ def load(path, fmt=None, rename=None):
     return {"source": os.path.basename(path), "format": fmt, "turns": merge_turns(utterances)}
 
 
+TR_QUESTION = re.compile(r"(?<![\wçğıöşü])m[ıiuü](?:y[ıiuü]m|s[ıiuü]n(?:[ıiuü]z)?|y[ıiuü]z|d[ıiuü]r|"
+                         r"yd[ıiuü](?:n[ıiuü]z|[mnk])?|ym[ıiuü]ş)?"
+                         r"(?:\s+(?:acaba|ya|yani|şimdi))?\W*$", re.I)
+
 def words(text):
     return len(WORD.findall(text))
 
 
 def questions(text):
-    # only "?" counts; chat messages often leave it out, so WhatsApp numbers run low
-    return len(re.findall(r"\?+", text))
+    # a "?" counts, and so does a Turkish sentence that ends with the question particle,
+    # since chat messages often leave the mark out: "geliyor musun", "hazır mıyız acaba"
+    n = len(re.findall(r"\?+", text))
+    for part in re.split(r"(?<=[.!?…])\s+|\n+", text):
+        if "?" not in part and TR_QUESTION.search(part):
+            n += 1
+    return n
 
 
 def stats(doc):

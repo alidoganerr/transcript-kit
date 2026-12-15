@@ -49,7 +49,7 @@ The format is detected from the extension and the first lines; `--format vtt|srt
 }
 ```
 
-Back-to-back lines from the same person are merged into one turn. `start` and `end` are seconds from the start of the recording, or `null` when the source has no timing. Chat exports keep the clock time in `date` and `time` instead.
+Back-to-back lines from the same person are merged into one turn. Chat messages keep a line break between them. `start` and `end` are seconds from the start of the recording, or `null` when the source has no timing. Chat exports keep the clock time in `date` and `time` instead.
 
 ## What gets counted
 
@@ -57,7 +57,7 @@ Words, turns, share of words per speaker, average and longest turn, and question
 
 A few things to know:
 
-- A question is a sentence ending in `?`. Chat messages often skip the mark, so the count for WhatsApp is on the low side.
+- A question is a sentence ending in `?`. A Turkish sentence that ends with the question particle counts too, without the mark: "geliyor musun", "hazır mıyız acaba". A few statements end the same way ("belli mi değil mi") and get counted as well. English questions without a `?` aren't caught, so for English chats the count is on the low side.
 - In WhatsApp exports, system lines (encryption notice, someone joined) and "media omitted" lines are dropped. Other lines without a date are treated as the rest of the previous message.
 - In caption files a line starting with `>> NAME:` starts a new speaker, as YouTube writes them. A bare `>>` without a name doesn't, so that text goes to the previous speaker.
 - Any line that looks like `Name: text` is read as a new speaker, in every format. A sentence like "Note: we moved the date" becomes a speaker called Note.
